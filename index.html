@@ -1,0 +1,285 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loyal Friends ❤️</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#f6f0ff;color:#302044}
+header{background:linear-gradient(120deg,#7135c9,#bd55df);color:white;padding:20px;text-align:center}
+header h1{margin:0}
+.container{max-width:950px;margin:25px auto;padding:15px}
+.card{background:white;padding:22px;border-radius:16px;margin-bottom:20px;box-shadow:0 4px 18px #ddd}
+input{width:100%;padding:13px;margin:7px 0;border:1px solid #ddd;border-radius:9px}
+button{background:#813bd0;color:white;border:0;border-radius:9px;padding:12px 18px;cursor:pointer;margin:5px}
+button:hover{background:#6025aa}
+.secondary{background:#eee;color:#6330a0}
+.hidden{display:none!important}
+.layout{display:grid;grid-template-columns:1fr 2fr;gap:15px}
+.member{padding:12px;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.member button{padding:8px}
+#messages{height:300px;overflow-y:auto;padding:12px;background:#faf7ff;border-radius:10px}
+.msg{background:#eadcff;padding:10px;border-radius:10px;margin:8px 0;overflow-wrap:anywhere}
+.msg.mine{background:#d9f8e4;margin-left:20px}
+small{color:#777}
+@media(max-width:650px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header>
+<h1>❤️ LOYAL FRIENDS</h1>
+<p>Real Friendship • Trust • Happiness</p>
+</header>
+
+<div class="container">
+
+<div class="card" id="auth">
+<h2>Welcome to Loyal Friends ❤️</h2>
+<p>Create your account or login.</p>
+<input id="name" placeholder="Your Name">
+<input id="city" placeholder="Your City">
+<input id="email" type="email" placeholder="Email Address">
+<input id="password" type="password" placeholder="Password (minimum 6 characters)">
+<button id="register">Create Account</button>
+<button id="login" class="secondary">Login</button>
+<p id="authStatus"></p>
+</div>
+
+<div id="dashboard" class="hidden">
+<div class="card">
+<h2 id="welcome">Hello Friend ❤️</h2>
+<p id="myEmail"></p>
+<button id="logout">Logout</button>
+</div>
+
+<div class="layout">
+<div class="card">
+<h3>👥 Friends Circle</h3>
+<div id="members">Loading members...</div>
+</div>
+
+<div class="card">
+<h3 id="chatTitle">💬 Private Chat</h3>
+<p id="chatHint">Select a friend to start chatting.</p>
+<div id="chatArea" class="hidden">
+<div id="messages"></div>
+<form id="messageForm" style="display:flex;gap:5px;margin-top:10px">
+<input id="messageInput" placeholder="Write a message..." required>
+<button type="submit">Send</button>
+</form>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<script type="module">
+import { initializeApp }
+from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+
+import {
+ getAuth,createUserWithEmailAndPassword,
+ signInWithEmailAndPassword,signOut,
+ onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+
+import {
+ getFirestore,doc,setDoc,getDoc,
+ collection,query,orderBy,onSnapshot,
+ addDoc,serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+// YOUR FIREBASE CONFIGURATION
+const firebaseConfig = {
+ apiKey:"AIzaSyBEhlm1YQlwKNxeVUNEGRyAPporkYtQCck",
+ authDomain:"loyal-friends0911.firebaseapp.com",
+ projectId:"loyal-friends0911",
+ storageBucket:"loyal-friends0911.firebasestorage.app",
+ messagingSenderId:"376979998438",
+ appId:"1:376979998438:web:9b07b2bbf0a6570a88dd27",
+ measurementId:"G-0DLW4QWC2L"
+};
+
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const db=getFirestore(app);
+
+const $=id=>document.getElementById(id);
+
+let currentUser=null;
+let selectedFriend=null;
+let stopMembers=null;
+let stopMessages=null;
+
+function status(message){
+ $("authStatus").textContent=message;
+}
+
+$("register").onclick=async()=>{
+ const name=$("name").value.trim();
+ const city=$("city").value.trim();
+ const email=$("email").value.trim();
+ const password=$("password").value;
+
+ if(!name||!city||!email||password.length<6){
+  status("Please fill all fields. Password needs 6 characters.");
+  return;
+ }
+
+ try{
+  const result=await createUserWithEmailAndPassword(auth,email,password);
+  await setDoc(doc(db,"users",result.user.uid),{
+   name,city,email,createdAt:serverTimestamp()
+  });
+  status("Welcome to Loyal Friends ❤️");
+ }catch(e){status(e.message)}
+};
+
+$("login").onclick=async()=>{
+ try{
+  await signInWithEmailAndPassword(
+   auth,$("email").value.trim(),$("password").value
+  );
+ }catch(e){status(e.message)}
+};
+
+$("logout").onclick=()=>signOut(auth);
+
+onAuthStateChanged(auth,async user=>{
+ currentUser=user;
+
+ if(user){
+  $("auth").classList.add("hidden");
+  $("dashboard").classList.remove("hidden");
+  $("myEmail").textContent=user.email;
+
+  const profile=await getDoc(doc(db,"users",user.uid));
+  $("welcome").textContent="Hello "+(profile.data()?.name||"Friend")+" ❤️";
+
+  loadMembers();
+ }else{
+  $("auth").classList.remove("hidden");
+  $("dashboard").classList.add("hidden");
+  cleanup();
+ }
+});
+
+function cleanup(){
+ if(stopMembers)stopMembers();
+ if(stopMessages)stopMessages();
+ stopMembers=null;
+ stopMessages=null;
+ selectedFriend=null;
+}
+
+function loadMembers(){
+ if(stopMembers)stopMembers();
+
+ stopMembers=onSnapshot(collection(db,"users"),snapshot=>{
+  const area=$("members");
+  area.replaceChildren();
+
+  snapshot.forEach(item=>{
+   const person=item.data();
+   if(item.id===currentUser.uid)return;
+
+   const row=document.createElement("div");
+   row.className="member";
+
+   const info=document.createElement("span");
+   info.textContent="😊 "+person.name+" · "+person.city;
+
+   const button=document.createElement("button");
+   button.textContent="Chat";
+   button.onclick=()=>openChat(item.id,person.name);
+
+   row.append(info,button);
+   area.append(row);
+  });
+
+  if(!area.children.length)
+   area.textContent="No other members yet. Invite your friends!";
+ });
+}
+
+async function openChat(friendId,friendName){
+ selectedFriend=friendId;
+
+ if(stopMessages)stopMessages();
+
+ $("chatTitle").textContent="💬 Chat with "+friendName;
+ $("chatHint").textContent="Private conversation ❤️";
+ $("chatArea").classList.remove("hidden");
+
+ const ids=[currentUser.uid,friendId].sort();
+ const chatId=ids.join("_");
+
+ const chatRef=doc(db,"chats",chatId);
+
+ try{
+  await setDoc(chatRef,{
+   members:ids,
+   updatedAt:serverTimestamp()
+  },{merge:true});
+
+  const messagesRef=collection(db,"chats",chatId,"messages");
+  const q=query(messagesRef,orderBy("createdAt","asc"));
+
+  stopMessages=onSnapshot(q,snapshot=>{
+   const area=$("messages");
+   area.replaceChildren();
+
+   snapshot.forEach(item=>{
+    const data=item.data();
+    const bubble=document.createElement("div");
+    bubble.className="msg"+
+     (data.senderId===currentUser.uid?" mine":"");
+
+    const sender=document.createElement("strong");
+    sender.textContent=data.senderId===currentUser.uid
+      ?"You":"Friend";
+
+    const content=document.createElement("div");
+    content.textContent=data.text;
+
+    bubble.append(sender,content);
+    area.append(bubble);
+   });
+
+   area.scrollTop=area.scrollHeight;
+  });
+
+ }catch(e){
+  $("chatHint").textContent="Unable to open chat: "+e.message;
+ }
+}
+
+$("messageForm").onsubmit=async e=>{
+ e.preventDefault();
+
+ const text=$("messageInput").value.trim();
+ if(!text||!selectedFriend)return;
+
+ const ids=[currentUser.uid,selectedFriend].sort();
+ const chatId=ids.join("_");
+
+ try{
+  await addDoc(
+   collection(db,"chats",chatId,"messages"),
+   {
+    text,
+    senderId:currentUser.uid,
+    createdAt:serverTimestamp()
+   }
+  );
+  $("messageInput").value="";
+ }catch(e){
+  alert("Message failed: "+e.message);
+ }
+};
+</script>
+</body>
+</html>
