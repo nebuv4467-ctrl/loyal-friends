@@ -67,6 +67,28 @@ button:hover{background:#6025aa}
  gap:8px;
 }
 .member button{padding:8px}
+.member-info{
+ display:flex;
+ align-items:center;
+ gap:8px;
+ min-width:0;
+}
+.member-details{
+ overflow-wrap:anywhere;
+}
+.status-dot{
+ width:10px;
+ height:10px;
+ min-width:10px;
+ border-radius:50%;
+ display:inline-block;
+ background:#999;
+}
+.status-dot.online{background:#20b66b}
+.status-label{
+ font-size:12px;
+ color:#777;
+}
 #messages{
  height:300px;
  overflow-y:auto;
@@ -116,6 +138,14 @@ button:hover{background:#6025aa}
  text-align:center;
 }
 #authStatus{overflow-wrap:anywhere}
+.missed-item{
+ padding:10px;
+ border-bottom:1px solid #eee;
+}
+.missed-time{
+ color:#888;
+ font-size:12px;
+}
 @media(max-width:650px){
  .layout{grid-template-columns:1fr}
 }
@@ -130,8 +160,6 @@ button:hover{background:#6025aa}
 </header>
 
 <div class="container">
-
-<!-- LOGIN / REGISTER -->
 
 <div class="card" id="auth">
  <h2>Welcome to Loyal Friends ❤️</h2>
@@ -149,26 +177,30 @@ button:hover{background:#6025aa}
  <p id="authStatus"></p>
 </div>
 
-<!-- DASHBOARD -->
-
 <div id="dashboard" class="hidden">
 
  <div class="card">
   <h2 id="welcome">Hello Friend ❤️</h2>
   <p id="myEmail"></p>
+  <p><span class="status-dot online"></span> You are online</p>
   <button id="logout">Logout</button>
  </div>
 
- <div class="layout">
+ <!-- MISSED CALL NOTIFICATIONS -->
 
-  <!-- FRIENDS -->
+ <div class="card">
+  <h3>📞 Missed Calls</h3>
+  <div id="missedCalls">
+   No missed calls.
+  </div>
+ </div>
+
+ <div class="layout">
 
   <div class="card">
    <h3>👥 Friends Circle</h3>
    <div id="members">Loading members...</div>
   </div>
-
-  <!-- CHAT -->
 
   <div class="card">
 
@@ -180,36 +212,26 @@ button:hover{background:#6025aa}
     <button id="videoCall">📹 Video Call</button>
    </div>
 
-   <!-- INCOMING CALL -->
-
    <div id="incomingCall" class="card hidden">
     <h3 id="incomingText">Incoming Call ❤️</h3>
     <button id="acceptCall">Accept</button>
     <button id="rejectCall" class="danger">Reject</button>
    </div>
 
-   <!-- ACTIVE CALL -->
-
    <div id="callScreen" class="hidden">
 
     <h3>📞 Call Screen</h3>
     <p id="callStatus">Connecting...</p>
 
-    <video id="remoteVideo"
-      autoplay playsinline></video>
+    <video id="remoteVideo" autoplay playsinline></video>
 
-    <video id="localVideo"
-      autoplay muted playsinline></video>
+    <video id="localVideo" autoplay muted playsinline></video>
 
     <div>
-     <button id="endCall" class="danger">
-      End Call
-     </button>
+     <button id="endCall" class="danger">End Call</button>
     </div>
 
    </div>
-
-   <!-- MESSAGES -->
 
    <div id="chatArea" class="hidden">
 
@@ -287,7 +309,11 @@ let selectedFriendName = "";
 let stopMembers = null;
 let stopMessages = null;
 let incomingCallsUnsub = null;
+let missedCallsUnsub = null;
 let callDocUnsub = null;
+
+let presenceInterval = null;
+let callTimeout = null;
 
 let peerConnection = null;
 let localStream = null;
@@ -296,8 +322,6 @@ let incomingCallRef = null;
 
 let candidateUnsubs = [];
 let pendingCandidates = [];
-
-// WEBRTC CONFIGURATION
 
 const rtcConfig = {
  iceServers:[
@@ -310,6 +334,68 @@ const rtcConfig = {
 function status(message){
  $("authStatus").textContent = message;
 }
+
+// PRESENCE SYSTEM
+
+async function updateMyPresence(isOnline){
+
+ if(!currentUser) return;
+
+ try{
+
+  await setDoc(
+   doc(db,"users",currentUser.uid),
+   {
+    online:isOnline,
+    lastSeen:serverTimestamp()
+   },
+   {merge:true}
+  );
+
+ }catch(e){
+  console.error("Presence update failed:",e);
+ }
+}
+
+function startPresence(){
+
+ stopPresence();
+
+ updateMyPresence(true);
+
+ // Heartbeat every 30 seconds.
+ // Old heartbeat becomes offline after 90 seconds.
+
+ presenceInterval = setInterval(()=>{
+  updateMyPresence(true);
+ },30000);
+
+}
+
+function stopPresence(){
+
+ if(presenceInterval){
+  clearInterval(presenceInterval);
+  presenceInterval = null;
+ }
+
+}
+
+window.addEventListener("pagehide",()=>{
+
+ if(currentUser){
+
+  updateDoc(
+   doc(db,"users",currentUser.uid),
+   {
+    online:false,
+    lastSeen:serverTimestamp()
+   }
+  ).catch(()=>{});
+
+ }
+
+});
 
 // REGISTER
 
@@ -335,6 +421,8 @@ $("register").onclick = async () => {
    name,
    city,
    email,
+   online:true,
+   lastSeen:serverTimestamp(),
    createdAt:serverTimestamp()
   });
 
@@ -366,7 +454,10 @@ $("login").onclick = async () => {
 
 $("logout").onclick = async () => {
 
- await cleanupCall(true);
+ await updateMyPresence(false);
+ stopPresence();
+
+ await cleanupCall();
 
  await signOut(auth);
 };
@@ -391,14 +482,14 @@ onAuthStateChanged(auth,async user=>{
   $("welcome").textContent =
    "Hello "+(profile.data()?.name || "Friend")+" ❤️";
 
+  startPresence();
   loadMembers();
   listenIncomingCalls();
+  listenMissedCalls();
 
  }else{
 
-  $("auth").classList.remove("hidden");
-  $("dashboard").classList.add("hidden");
-
+  stopPresence();
   cleanup();
  }
 });
@@ -410,10 +501,12 @@ function cleanup(){
  if(stopMembers) stopMembers();
  if(stopMessages) stopMessages();
  if(incomingCallsUnsub) incomingCallsUnsub();
+ if(missedCallsUnsub) missedCallsUnsub();
 
  stopMembers = null;
  stopMessages = null;
  incomingCallsUnsub = null;
+ missedCallsUnsub = null;
 
  selectedFriend = null;
  selectedFriendName = "";
@@ -421,9 +514,10 @@ function cleanup(){
  $("callButtons").classList.add("hidden");
  $("chatArea").classList.add("hidden");
  $("incomingCall").classList.add("hidden");
+
 }
 
-// FRIENDS LIST
+// FRIENDS LIST WITH ONLINE STATUS
 
 function loadMembers(){
 
@@ -445,11 +539,39 @@ function loadMembers(){
     const row = document.createElement("div");
     row.className = "member";
 
-    const info = document.createElement("span");
+    const info = document.createElement("div");
+    info.className = "member-info";
 
-    info.textContent =
-     "😊 "+(person.name || "Friend")+" · "+
-     (person.city || "");
+    const dot = document.createElement("span");
+
+    const lastSeen = person.lastSeen?.toMillis
+     ? person.lastSeen.toMillis()
+     : 0;
+
+    const isOnline =
+     person.online === true &&
+     lastSeen > 0 &&
+     Date.now() - lastSeen < 90000;
+
+    dot.className =
+     "status-dot"+(isOnline ? " online" : "");
+
+    const details = document.createElement("div");
+    details.className = "member-details";
+
+    const name = document.createElement("div");
+
+    name.textContent =
+     (person.name || "Friend")+" · "+(person.city || "");
+
+    const statusText = document.createElement("div");
+    statusText.className = "status-label";
+
+    statusText.textContent =
+     isOnline ? "Online" : "Offline";
+
+    details.append(name,statusText);
+    info.append(dot,details);
 
     const button = document.createElement("button");
     button.textContent = "Chat";
@@ -466,8 +588,14 @@ function loadMembers(){
     area.textContent =
      "No other members yet. Invite your friends!";
    }
+
+  },
+  error=>{
+   $("members").textContent =
+    "Unable to load members: "+error.message;
   }
  );
+
 }
 
 // OPEN CHAT
@@ -545,11 +673,14 @@ async function openChat(friendId,friendName){
    });
 
    area.scrollTop = area.scrollHeight;
+
   });
 
  }catch(e){
+
   $("chatHint").textContent =
    "Unable to open chat: "+e.message;
+
  }
 }
 
@@ -580,7 +711,9 @@ $("messageForm").onsubmit = async e=>{
   $("messageInput").value = "";
 
  }catch(e){
+
   alert("Message failed: "+e.message);
+
  }
 };
 
@@ -595,9 +728,7 @@ function createPeer(callId,side){
  peerConnection = new RTCPeerConnection(rtcConfig);
 
  peerConnection.ontrack = event=>{
-
   $("remoteVideo").srcObject = event.streams[0];
-
  };
 
  peerConnection.onicecandidate = async event=>{
@@ -619,8 +750,11 @@ function createPeer(callId,side){
    );
 
   }catch(e){
+
    console.error("ICE error:",e);
+
   }
+
  };
 
  peerConnection.onconnectionstatechange = ()=>{
@@ -644,6 +778,7 @@ function createPeer(callId,side){
   if(state === "disconnected"){
    callStatus("Connection interrupted...");
   }
+
  };
 
  return peerConnection;
@@ -664,6 +799,7 @@ async function addRemoteCandidate(candidate){
   await peerConnection.addIceCandidate(ice);
 
  }
+
 }
 
 async function flushCandidates(){
@@ -675,6 +811,7 @@ async function flushCandidates(){
  }
 
  pendingCandidates = [];
+
 }
 
 function listenCandidates(callId,collectionName){
@@ -698,6 +835,7 @@ function listenCandidates(callId,collectionName){
  );
 
  candidateUnsubs.push(unsub);
+
 }
 
 // START AUDIO / VIDEO CALL
@@ -774,6 +912,13 @@ async function startCall(type){
 
    const data = snapshot.data();
 
+   if(data.status === "active" && callTimeout){
+
+    clearTimeout(callTimeout);
+    callTimeout = null;
+
+   }
+
    if(
     data.answer &&
     !pc.currentRemoteDescription
@@ -784,6 +929,19 @@ async function startCall(type){
     );
 
     await flushCandidates();
+
+   }
+
+   if(data.status === "missed"){
+
+    if(callTimeout){
+     clearTimeout(callTimeout);
+     callTimeout = null;
+    }
+
+    callStatus("No answer. Call missed.");
+
+    await cleanupCall(false);
 
    }
 
@@ -806,6 +964,38 @@ async function startCall(type){
 
   callStatus("Calling "+selectedFriendName+"...");
 
+  // Mark call missed if nobody answers in 30 seconds.
+
+  callTimeout = setTimeout(async()=>{
+
+   const ref = activeCallRef;
+
+   if(!ref) return;
+
+   try{
+
+    const snapshot = await getDoc(ref);
+
+    if(
+     snapshot.exists() &&
+     snapshot.data().status === "ringing"
+    ){
+
+     await updateDoc(ref,{
+      status:"missed",
+      missedAt:serverTimestamp()
+     });
+
+    }
+
+   }catch(e){
+
+    console.error("Missed call update failed:",e);
+
+   }
+
+  },30000);
+
  }catch(e){
 
   console.error(e);
@@ -815,6 +1005,7 @@ async function startCall(type){
   await cleanupCall(false);
 
  }
+
 }
 
 // LISTEN FOR INCOMING CALLS
@@ -835,7 +1026,7 @@ function listenIncomingCalls(){
 
    if(change.type === "added"){
 
-    if(peerConnection) return;
+    if(peerConnection || activeCallRef) return;
 
     incomingCallRef = change.doc.ref;
 
@@ -843,13 +1034,107 @@ function listenIncomingCalls(){
 
     $("incomingText").textContent =
      (data.type === "video" ? "📹 Video" : "📞 Audio")+
-     " call from "+data.callerName;
+     " call from "+(data.callerName || "Friend");
 
     $("incomingCall").classList.remove("hidden");
 
    }
 
+   if(change.type === "removed"){
+
+    if(
+     incomingCallRef &&
+     incomingCallRef.id === change.doc.id
+    ){
+
+     incomingCallRef = null;
+     $("incomingCall").classList.add("hidden");
+
+    }
+
+   }
+
   });
+
+ },error=>{
+
+  console.error("Incoming calls error:",error);
+
+ });
+
+}
+
+// MISSED CALL NOTIFICATIONS
+
+function listenMissedCalls(){
+
+ if(missedCallsUnsub) missedCallsUnsub();
+
+ const q = query(
+  collection(db,"calls"),
+  where("calleeId","==",currentUser.uid),
+  where("status","==","missed")
+ );
+
+ missedCallsUnsub = onSnapshot(q,snapshot=>{
+
+  const area = $("missedCalls");
+  area.replaceChildren();
+
+  if(snapshot.empty){
+
+   area.textContent = "No missed calls.";
+   return;
+
+  }
+
+  const calls = [];
+
+  snapshot.forEach(item=>{
+   calls.push(item.data());
+  });
+
+  calls.sort((a,b)=>{
+
+   const timeA = a.missedAt?.toMillis?.() || 0;
+   const timeB = b.missedAt?.toMillis?.() || 0;
+
+   return timeB-timeA;
+
+  });
+
+  calls.forEach(data=>{
+
+   const item = document.createElement("div");
+   item.className = "missed-item";
+
+   const title = document.createElement("strong");
+
+   title.textContent =
+    "📞 Missed call from "+(data.callerName || "Friend");
+
+   const time = document.createElement("div");
+   time.className = "missed-time";
+
+   const timestamp =
+    data.missedAt?.toDate?.() ||
+    data.createdAt?.toDate?.();
+
+   time.textContent = timestamp
+    ? timestamp.toLocaleString()
+    : "Recently";
+
+   item.append(title,time);
+   area.append(item);
+
+  });
+
+ },error=>{
+
+  console.error("Missed calls error:",error);
+
+  $("missedCalls").textContent =
+   "Unable to load missed calls: "+error.message;
 
  });
 
@@ -867,8 +1152,10 @@ async function acceptCall(){
 
   const snapshot = await getDoc(callRef);
 
-  if(!snapshot.exists() ||
-     snapshot.data().status !== "ringing"){
+  if(
+   !snapshot.exists() ||
+   snapshot.data().status !== "ringing"
+  ){
 
    throw new Error("Call is no longer available.");
 
@@ -929,8 +1216,20 @@ async function acceptCall(){
 
    const state = snapshot.data().status;
 
-   if(state === "ended" || state === "rejected"){
+   if(
+    state === "ended" ||
+    state === "rejected" ||
+    state === "missed"
+   ){
+
+    callStatus(
+     state === "missed"
+      ? "Call missed"
+      : "Call ended"
+    );
+
     cleanupCall(false);
+
    }
 
   });
@@ -948,6 +1247,7 @@ async function acceptCall(){
   await cleanupCall(false);
 
  }
+
 }
 
 // REJECT CALL
@@ -969,7 +1269,9 @@ async function rejectCall(){
   });
 
  }catch(e){
+
   console.error(e);
+
  }
 
 }
@@ -989,7 +1291,9 @@ async function endCall(){
    });
 
   }catch(e){
+
    console.error(e);
+
   }
 
  }
@@ -1001,6 +1305,11 @@ async function endCall(){
 // CLEANUP CALL
 
 async function cleanupCall(){
+
+ if(callTimeout){
+  clearTimeout(callTimeout);
+  callTimeout = null;
+ }
 
  if(callDocUnsub){
   callDocUnsub();
@@ -1022,6 +1331,7 @@ async function cleanupCall(){
   });
 
   localStream = null;
+
  }
 
  $("localVideo").srcObject = null;
@@ -1033,6 +1343,7 @@ async function cleanupCall(){
  $("localVideo").classList.remove("hidden");
 
  activeCallRef = null;
+ incomingCallRef = null;
  pendingCandidates = [];
 
 }
