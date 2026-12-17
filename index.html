@@ -8,24 +8,40 @@
 
 <style>
 *{box-sizing:border-box}
+
 body{
  margin:0;
  font-family:Arial,sans-serif;
  background:#f6f0ff;
  color:#302044;
 }
+
 header{
  background:linear-gradient(120deg,#7135c9,#bd55df);
  color:white;
  padding:20px;
  text-align:center;
+ display:flex;
+ justify-content:center;
+ align-items:center;
+ gap:15px;
 }
+
 header h1{margin:0}
+header p{margin:7px 0 0}
+
+.friendship-logo{
+ font-size:55px;
+ color:#ffb6ed;
+ text-shadow:0 0 12px #ff65d5;
+}
+
 .container{
  max-width:950px;
  margin:25px auto;
  padding:15px;
 }
+
 .card{
  background:white;
  padding:22px;
@@ -33,6 +49,7 @@ header h1{margin:0}
  margin-bottom:20px;
  box-shadow:0 4px 18px #ddd;
 }
+
 input{
  width:100%;
  padding:13px;
@@ -40,6 +57,7 @@ input{
  border:1px solid #ddd;
  border-radius:9px;
 }
+
 button{
  background:#813bd0;
  color:white;
@@ -49,15 +67,33 @@ button{
  cursor:pointer;
  margin:5px;
 }
+
 button:hover{background:#6025aa}
+
 .secondary{background:#eee;color:#6330a0}
 .danger{background:#dc3545}
 .hidden{display:none!important}
+
 .layout{
  display:grid;
  grid-template-columns:1fr 2fr;
  gap:15px;
 }
+
+.profile-box{
+ text-align:center;
+ margin:15px 0;
+}
+
+.profile-photo{
+ width:120px;
+ height:120px;
+ border-radius:50%;
+ object-fit:cover;
+ border:4px solid #bd55df;
+ background:#eee;
+}
+
 .member{
  padding:12px;
  border-bottom:1px solid #eee;
@@ -66,16 +102,18 @@ button:hover{background:#6025aa}
  align-items:center;
  gap:8px;
 }
+
 .member button{padding:8px}
+
 .member-info{
  display:flex;
  align-items:center;
  gap:8px;
  min-width:0;
 }
-.member-details{
- overflow-wrap:anywhere;
-}
+
+.member-details{overflow-wrap:anywhere}
+
 .status-dot{
  width:10px;
  height:10px;
@@ -84,11 +122,14 @@ button:hover{background:#6025aa}
  display:inline-block;
  background:#999;
 }
+
 .status-dot.online{background:#20b66b}
+
 .status-label{
  font-size:12px;
  color:#777;
 }
+
 #messages{
  height:300px;
  overflow-y:auto;
@@ -96,6 +137,7 @@ button:hover{background:#6025aa}
  background:#faf7ff;
  border-radius:10px;
 }
+
 .msg{
  background:#eadcff;
  padding:10px;
@@ -103,16 +145,19 @@ button:hover{background:#6025aa}
  margin:8px 0;
  overflow-wrap:anywhere;
 }
+
 .msg.mine{
  background:#d9f8e4;
  margin-left:20px;
 }
+
 .call-buttons{
  display:flex;
  flex-wrap:wrap;
  gap:5px;
  margin:12px 0;
 }
+
 #callScreen{
  background:#f3eaff;
  padding:15px;
@@ -120,12 +165,14 @@ button:hover{background:#6025aa}
  margin-top:15px;
  text-align:center;
 }
+
 #remoteVideo{
  width:100%;
  max-height:350px;
  background:#222;
  border-radius:12px;
 }
+
 #localVideo{
  width:120px;
  max-height:160px;
@@ -133,21 +180,27 @@ button:hover{background:#6025aa}
  border-radius:10px;
  margin-top:10px;
 }
+
 #incomingCall{
  border:2px solid #813bd0;
  text-align:center;
 }
+
 #authStatus{overflow-wrap:anywhere}
+
 .missed-item{
  padding:10px;
  border-bottom:1px solid #eee;
 }
+
 .missed-time{
  color:#888;
  font-size:12px;
 }
+
 @media(max-width:650px){
  .layout{grid-template-columns:1fr}
+ header{flex-direction:column}
 }
 </style>
 </head>
@@ -155,8 +208,11 @@ button:hover{background:#6025aa}
 <body>
 
 <header>
- <h1>❤️ WE ARE LOYAL FRIENDS</h1>
- <p>Real Friendship • Trust • Happiness</p>
+ <div class="friendship-logo">♡∞♡</div>
+ <div>
+  <h1>WE ARE LOYAL FRIENDS ❤️</h1>
+  <p>Real Friendship • Trust • Happiness</p>
+ </div>
 </header>
 
 <div class="container">
@@ -182,17 +238,31 @@ button:hover{background:#6025aa}
  <div class="card">
   <h2 id="welcome">Hello Friend ❤️</h2>
   <p id="myEmail"></p>
+
+  <div class="profile-box">
+   <img id="myProfilePhoto"
+    class="profile-photo"
+    src="https://placehold.co/120x120?text=Photo"
+    alt="My profile photo">
+
+   <input id="profilePhotoInput"
+    type="file"
+    accept="image/png,image/jpeg,image/webp">
+
+   <button id="uploadProfilePhoto">
+    Upload Profile Photo
+   </button>
+
+   <p id="photoStatus"></p>
+  </div>
+
   <p><span class="status-dot online"></span> You are online</p>
   <button id="logout">Logout</button>
  </div>
 
- <!-- MISSED CALL NOTIFICATIONS -->
-
  <div class="card">
   <h3>📞 Missed Calls</h3>
-  <div id="missedCalls">
-   No missed calls.
-  </div>
+  <div id="missedCalls">No missed calls.</div>
  </div>
 
  <div class="layout">
@@ -219,34 +289,28 @@ button:hover{background:#6025aa}
    </div>
 
    <div id="callScreen" class="hidden">
-
     <h3>📞 Call Screen</h3>
     <p id="callStatus">Connecting...</p>
 
     <video id="remoteVideo" autoplay playsinline></video>
-
     <video id="localVideo" autoplay muted playsinline></video>
 
     <div>
      <button id="endCall" class="danger">End Call</button>
     </div>
-
    </div>
 
    <div id="chatArea" class="hidden">
-
     <div id="messages"></div>
 
     <form id="messageForm"
-      style="display:flex;gap:5px;margin-top:10px">
+     style="display:flex;gap:5px;margin-top:10px">
 
      <input id="messageInput"
-       placeholder="Write a message..." required>
+      placeholder="Write a message..." required>
 
      <button type="submit">Send</button>
-
     </form>
-
    </div>
 
   </div>
@@ -284,6 +348,14 @@ import {
 }
 from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
+import {
+ getStorage,
+ ref,
+ uploadBytes,
+ getDownloadURL
+}
+from "https://www.gstatic.com/firebasejs/11.0.2/firebase-storage.js";
+
 // FIREBASE CONFIGURATION
 
 const firebaseConfig = {
@@ -299,6 +371,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+const storage = getStorage(app);
 
 const $ = id => document.getElementById(id);
 
@@ -335,6 +408,71 @@ function status(message){
  $("authStatus").textContent = message;
 }
 
+// PROFILE PHOTO UPLOAD
+
+$("uploadProfilePhoto").onclick = async () => {
+
+ if(!currentUser) return;
+
+ const file = $("profilePhotoInput").files[0];
+
+ if(!file){
+  $("photoStatus").textContent = "Please select a photo.";
+  return;
+ }
+
+ const allowedTypes = [
+  "image/jpeg",
+  "image/png",
+  "image/webp"
+ ];
+
+ if(!allowedTypes.includes(file.type)){
+  $("photoStatus").textContent = "Choose JPG, PNG or WEBP.";
+  return;
+ }
+
+ if(file.size > 5 * 1024 * 1024){
+  $("photoStatus").textContent = "Photo must be under 5 MB.";
+  return;
+ }
+
+ try{
+
+  $("photoStatus").textContent = "Uploading...";
+
+  const photoRef = ref(
+   storage,
+   "profilePhotos/"+currentUser.uid+"/profile.jpg"
+  );
+
+  await uploadBytes(photoRef,file,{
+   contentType:file.type
+  });
+
+  const photoURL = await getDownloadURL(photoRef);
+
+  await setDoc(
+   doc(db,"users",currentUser.uid),
+   {photoURL},
+   {merge:true}
+  );
+
+  $("myProfilePhoto").src = photoURL;
+
+  $("photoStatus").textContent =
+   "Profile photo updated successfully! ❤️";
+
+ }catch(e){
+
+  console.error(e);
+
+  $("photoStatus").textContent =
+   "Upload failed: "+e.message;
+
+ }
+};
+
 // PRESENCE SYSTEM
 
 async function updateMyPresence(isOnline){
@@ -360,16 +498,11 @@ async function updateMyPresence(isOnline){
 function startPresence(){
 
  stopPresence();
-
  updateMyPresence(true);
-
- // Heartbeat every 30 seconds.
- // Old heartbeat becomes offline after 90 seconds.
 
  presenceInterval = setInterval(()=>{
   updateMyPresence(true);
  },30000);
-
 }
 
 function stopPresence(){
@@ -378,7 +511,6 @@ function stopPresence(){
   clearInterval(presenceInterval);
   presenceInterval = null;
  }
-
 }
 
 window.addEventListener("pagehide",()=>{
@@ -479,8 +611,14 @@ onAuthStateChanged(auth,async user=>{
    doc(db,"users",user.uid)
   );
 
+  const profileData = profile.data() || {};
+
   $("welcome").textContent =
-   "Hello "+(profile.data()?.name || "Friend")+" ❤️";
+   "Hello "+(profileData.name || "Friend")+" ❤️";
+
+  $("myProfilePhoto").src =
+   profileData.photoURL ||
+   "https://placehold.co/120x120?text=Photo";
 
   startPresence();
   loadMembers();
@@ -491,6 +629,8 @@ onAuthStateChanged(auth,async user=>{
 
   stopPresence();
   cleanup();
+  $("auth").classList.remove("hidden");
+  $("dashboard").classList.add("hidden");
  }
 });
 
@@ -514,10 +654,9 @@ function cleanup(){
  $("callButtons").classList.add("hidden");
  $("chatArea").classList.add("hidden");
  $("incomingCall").classList.add("hidden");
-
 }
 
-// FRIENDS LIST WITH ONLINE STATUS
+// FRIENDS LIST
 
 function loadMembers(){
 
@@ -542,6 +681,12 @@ function loadMembers(){
     const info = document.createElement("div");
     info.className = "member-info";
 
+    const photo = document.createElement("img");
+    photo.className = "member-photo";
+    photo.src = person.photoURL ||
+     "https://placehold.co/42x42?text=User";
+    photo.alt = "Friend profile";
+
     const dot = document.createElement("span");
 
     const lastSeen = person.lastSeen?.toMillis
@@ -560,18 +705,15 @@ function loadMembers(){
     details.className = "member-details";
 
     const name = document.createElement("div");
-
     name.textContent =
      (person.name || "Friend")+" · "+(person.city || "");
 
     const statusText = document.createElement("div");
     statusText.className = "status-label";
-
-    statusText.textContent =
-     isOnline ? "Online" : "Offline";
+    statusText.textContent = isOnline ? "Online" : "Offline";
 
     details.append(name,statusText);
-    info.append(dot,details);
+    info.append(photo,dot,details);
 
     const button = document.createElement("button");
     button.textContent = "Chat";
@@ -585,8 +727,7 @@ function loadMembers(){
    });
 
    if(!area.children.length){
-    area.textContent =
-     "No other members yet. Invite your friends!";
+    area.textContent = "No other members yet. Invite your friends!";
    }
 
   },
@@ -595,7 +736,6 @@ function loadMembers(){
     "Unable to load members: "+error.message;
   }
  );
-
 }
 
 // OPEN CHAT
@@ -649,23 +789,15 @@ async function openChat(friendId,friendName){
     const data = item.data();
 
     const bubble = document.createElement("div");
-
     bubble.className =
-     "msg"+(
-      data.senderId === currentUser.uid
-       ? " mine"
-       : ""
-     );
+     "msg"+(data.senderId === currentUser.uid ? " mine" : "");
 
     const sender = document.createElement("strong");
-
     sender.textContent =
-     data.senderId === currentUser.uid
-      ? "You"
-      : friendName;
+     data.senderId === currentUser.uid ? "You" : friendName;
 
     const content = document.createElement("div");
-    content.textContent = data.text;
+    content.textContent = data.text || "";
 
     bubble.append(sender,content);
     area.append(bubble);
@@ -717,7 +849,7 @@ $("messageForm").onsubmit = async e=>{
  }
 };
 
-// WEBRTC FUNCTIONS
+// WEBRTC
 
 function callStatus(message){
  $("callStatus").textContent = message;
@@ -736,23 +868,17 @@ function createPeer(callId,side){
   if(!event.candidate) return;
 
   const candidateCollection =
-   side === "caller"
-    ? "callerCandidates"
-    : "calleeCandidates";
+   side === "caller" ? "callerCandidates" : "calleeCandidates";
 
   try{
 
    await addDoc(
-    collection(
-     db,"calls",callId,candidateCollection
-    ),
+    collection(db,"calls",callId,candidateCollection),
     event.candidate.toJSON()
    );
 
   }catch(e){
-
    console.error("ICE error:",e);
-
   }
 
  };
@@ -763,21 +889,10 @@ function createPeer(callId,side){
 
   const state = peerConnection.connectionState;
 
-  if(state === "connected"){
-   callStatus("Connected ❤️");
-  }
-
-  if(state === "connecting"){
-   callStatus("Connecting...");
-  }
-
-  if(state === "failed"){
-   callStatus("Connection failed. Try again.");
-  }
-
-  if(state === "disconnected"){
-   callStatus("Connection interrupted...");
-  }
+  if(state === "connected") callStatus("Connected ❤️");
+  if(state === "connecting") callStatus("Connecting...");
+  if(state === "failed") callStatus("Connection failed. Try again.");
+  if(state === "disconnected") callStatus("Connection interrupted...");
 
  };
 
@@ -791,27 +906,19 @@ async function addRemoteCandidate(candidate){
  const ice = new RTCIceCandidate(candidate);
 
  if(!peerConnection.remoteDescription){
-
   pendingCandidates.push(ice);
-
  }else{
-
   await peerConnection.addIceCandidate(ice);
-
  }
-
 }
 
 async function flushCandidates(){
 
  for(const candidate of pendingCandidates){
-
   await peerConnection.addIceCandidate(candidate);
-
  }
 
  pendingCandidates = [];
-
 }
 
 function listenCandidates(callId,collectionName){
@@ -823,10 +930,8 @@ function listenCandidates(callId,collectionName){
    snapshot.docChanges().forEach(change=>{
 
     if(change.type === "added"){
-
      addRemoteCandidate(change.doc.data())
       .catch(console.error);
-
     }
 
    });
@@ -835,10 +940,9 @@ function listenCandidates(callId,collectionName){
  );
 
  candidateUnsubs.push(unsub);
-
 }
 
-// START AUDIO / VIDEO CALL
+// START CALL
 
 async function startCall(type){
 
@@ -855,17 +959,13 @@ async function startCall(type){
  try{
 
   localStream = await navigator.mediaDevices.getUserMedia({
-
    audio:true,
    video:type === "video"
-
   });
 
   $("localVideo").srcObject = localStream;
 
-  $("localVideo").classList.toggle(
-   "hidden",type === "audio"
-  );
+  $("localVideo").classList.toggle("hidden",type === "audio");
 
   $("callScreen").classList.remove("hidden");
 
@@ -879,18 +979,14 @@ async function startCall(type){
   });
 
   const offer = await pc.createOffer();
-
   await pc.setLocalDescription(offer);
 
   await setDoc(callRef,{
 
    callerId:currentUser.uid,
    calleeId:selectedFriend,
-
    callerName:currentUser.displayName || "Friend",
-
    members:[currentUser.uid,selectedFriend],
-
    type:type,
 
    offer:{
@@ -899,7 +995,6 @@ async function startCall(type){
    },
 
    status:"ringing",
-
    createdAt:serverTimestamp()
 
   });
@@ -913,23 +1008,17 @@ async function startCall(type){
    const data = snapshot.data();
 
    if(data.status === "active" && callTimeout){
-
     clearTimeout(callTimeout);
     callTimeout = null;
-
    }
 
-   if(
-    data.answer &&
-    !pc.currentRemoteDescription
-   ){
+   if(data.answer && !pc.currentRemoteDescription){
 
     await pc.setRemoteDescription(
      new RTCSessionDescription(data.answer)
     );
 
     await flushCandidates();
-
    }
 
    if(data.status === "missed"){
@@ -940,46 +1029,29 @@ async function startCall(type){
     }
 
     callStatus("No answer. Call missed.");
-
     await cleanupCall(false);
-
    }
 
-   if(
-    data.status === "rejected" ||
-    data.status === "ended"
-   ){
+   if(data.status === "rejected" || data.status === "ended"){
 
-    callStatus(
-     data.status === "rejected"
-      ? "Call rejected"
-      : "Call ended"
-    );
-
+    callStatus(data.status === "rejected" ? "Call rejected" : "Call ended");
     await cleanupCall(false);
-
    }
 
   });
 
   callStatus("Calling "+selectedFriendName+"...");
 
-  // Mark call missed if nobody answers in 30 seconds.
-
   callTimeout = setTimeout(async()=>{
 
    const ref = activeCallRef;
-
    if(!ref) return;
 
    try{
 
     const snapshot = await getDoc(ref);
 
-    if(
-     snapshot.exists() &&
-     snapshot.data().status === "ringing"
-    ){
+    if(snapshot.exists() && snapshot.data().status === "ringing"){
 
      await updateDoc(ref,{
       status:"missed",
@@ -989,9 +1061,7 @@ async function startCall(type){
     }
 
    }catch(e){
-
     console.error("Missed call update failed:",e);
-
    }
 
   },30000);
@@ -999,16 +1069,13 @@ async function startCall(type){
  }catch(e){
 
   console.error(e);
-
   alert("Unable to start call: "+e.message);
-
   await cleanupCall(false);
 
  }
-
 }
 
-// LISTEN FOR INCOMING CALLS
+// INCOMING CALLS
 
 function listenIncomingCalls(){
 
@@ -1037,19 +1104,13 @@ function listenIncomingCalls(){
      " call from "+(data.callerName || "Friend");
 
     $("incomingCall").classList.remove("hidden");
-
    }
 
    if(change.type === "removed"){
 
-    if(
-     incomingCallRef &&
-     incomingCallRef.id === change.doc.id
-    ){
-
+    if(incomingCallRef && incomingCallRef.id === change.doc.id){
      incomingCallRef = null;
      $("incomingCall").classList.add("hidden");
-
     }
 
    }
@@ -1057,14 +1118,12 @@ function listenIncomingCalls(){
   });
 
  },error=>{
-
   console.error("Incoming calls error:",error);
-
  });
 
 }
 
-// MISSED CALL NOTIFICATIONS
+// MISSED CALLS
 
 function listenMissedCalls(){
 
@@ -1082,10 +1141,8 @@ function listenMissedCalls(){
   area.replaceChildren();
 
   if(snapshot.empty){
-
    area.textContent = "No missed calls.";
    return;
-
   }
 
   const calls = [];
@@ -1095,12 +1152,9 @@ function listenMissedCalls(){
   });
 
   calls.sort((a,b)=>{
-
    const timeA = a.missedAt?.toMillis?.() || 0;
    const timeB = b.missedAt?.toMillis?.() || 0;
-
    return timeB-timeA;
-
   });
 
   calls.forEach(data=>{
@@ -1109,9 +1163,7 @@ function listenMissedCalls(){
    item.className = "missed-item";
 
    const title = document.createElement("strong");
-
-   title.textContent =
-    "📞 Missed call from "+(data.callerName || "Friend");
+   title.textContent = "📞 Missed call from "+(data.callerName || "Friend");
 
    const time = document.createElement("div");
    time.className = "missed-time";
@@ -1120,9 +1172,7 @@ function listenMissedCalls(){
     data.missedAt?.toDate?.() ||
     data.createdAt?.toDate?.();
 
-   time.textContent = timestamp
-    ? timestamp.toLocaleString()
-    : "Recently";
+   time.textContent = timestamp ? timestamp.toLocaleString() : "Recently";
 
    item.append(title,time);
    area.append(item);
@@ -1130,12 +1180,8 @@ function listenMissedCalls(){
   });
 
  },error=>{
-
   console.error("Missed calls error:",error);
-
-  $("missedCalls").textContent =
-   "Unable to load missed calls: "+error.message;
-
+  $("missedCalls").textContent = "Unable to load missed calls.";
  });
 
 }
@@ -1149,32 +1195,21 @@ async function acceptCall(){
  try{
 
   const callRef = incomingCallRef;
-
   const snapshot = await getDoc(callRef);
 
-  if(
-   !snapshot.exists() ||
-   snapshot.data().status !== "ringing"
-  ){
-
+  if(!snapshot.exists() || snapshot.data().status !== "ringing"){
    throw new Error("Call is no longer available.");
-
   }
 
   const data = snapshot.data();
 
   localStream = await navigator.mediaDevices.getUserMedia({
-
    audio:true,
    video:data.type === "video"
-
   });
 
   $("localVideo").srcObject = localStream;
-
-  $("localVideo").classList.toggle(
-   "hidden",data.type === "audio"
-  );
+  $("localVideo").classList.toggle("hidden",data.type === "audio");
 
   $("callScreen").classList.remove("hidden");
   $("incomingCall").classList.add("hidden");
@@ -1187,27 +1222,20 @@ async function acceptCall(){
    pc.addTrack(track,localStream);
   });
 
-  await pc.setRemoteDescription(
-   new RTCSessionDescription(data.offer)
-  );
-
+  await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
   await flushCandidates();
 
   listenCandidates(callRef.id,"callerCandidates");
 
   const answer = await pc.createAnswer();
-
   await pc.setLocalDescription(answer);
 
   await updateDoc(callRef,{
-
    answer:{
     type:answer.type,
     sdp:answer.sdp
    },
-
    status:"active"
-
   });
 
   callDocUnsub = onSnapshot(callRef,snapshot=>{
@@ -1216,38 +1244,23 @@ async function acceptCall(){
 
    const state = snapshot.data().status;
 
-   if(
-    state === "ended" ||
-    state === "rejected" ||
-    state === "missed"
-   ){
-
-    callStatus(
-     state === "missed"
-      ? "Call missed"
-      : "Call ended"
-    );
-
+   if(state === "ended" || state === "rejected" || state === "missed"){
+    callStatus(state === "missed" ? "Call missed" : "Call ended");
     cleanupCall(false);
-
    }
 
   });
 
   incomingCallRef = null;
-
   callStatus("Connected ❤️");
 
  }catch(e){
 
   console.error(e);
-
   alert("Unable to accept call: "+e.message);
-
   await cleanupCall(false);
 
  }
-
 }
 
 // REJECT CALL
@@ -1257,21 +1270,14 @@ async function rejectCall(){
  if(!incomingCallRef) return;
 
  const callRef = incomingCallRef;
-
  incomingCallRef = null;
 
  $("incomingCall").classList.add("hidden");
 
  try{
-
-  await updateDoc(callRef,{
-   status:"rejected"
-  });
-
+  await updateDoc(callRef,{status:"rejected"});
  }catch(e){
-
   console.error(e);
-
  }
 
 }
@@ -1283,23 +1289,14 @@ async function endCall(){
  const callRef = activeCallRef;
 
  if(callRef){
-
   try{
-
-   await updateDoc(callRef,{
-    status:"ended"
-   });
-
+   await updateDoc(callRef,{status:"ended"});
   }catch(e){
-
    console.error(e);
-
   }
-
  }
 
  await cleanupCall(false);
-
 }
 
 // CLEANUP CALL
@@ -1325,13 +1322,10 @@ async function cleanupCall(){
  }
 
  if(localStream){
-
   localStream.getTracks().forEach(track=>{
    track.stop();
   });
-
   localStream = null;
-
  }
 
  $("localVideo").srcObject = null;
@@ -1339,7 +1333,6 @@ async function cleanupCall(){
 
  $("callScreen").classList.add("hidden");
  $("incomingCall").classList.add("hidden");
-
  $("localVideo").classList.remove("hidden");
 
  activeCallRef = null;
@@ -1351,13 +1344,9 @@ async function cleanupCall(){
 // BUTTON EVENTS
 
 $("audioCall").onclick = ()=>startCall("audio");
-
 $("videoCall").onclick = ()=>startCall("video");
-
 $("acceptCall").onclick = acceptCall;
-
 $("rejectCall").onclick = rejectCall;
-
 $("endCall").onclick = endCall;
 
 </script>
