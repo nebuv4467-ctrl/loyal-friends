@@ -63,6 +63,25 @@ small{color:#777}
 
 <div class="card">
 <h3 id="chatTitle">💬 Private Chat</h3>
+ <div class="call-buttons">
+  <button onclick="startCall('audio')">📞 Audio Call</button>
+  <button onclick="startCall('video')">📹 Video Call</button>
+</div>
+
+<div id="incomingCall" class="card hidden">
+  <h3 id="incomingText">Incoming Call</h3>
+  <button onclick="acceptCall()">Accept</button>
+  <button onclick="rejectCall()" class="secondary">Reject</button>
+</div>
+
+<div id="callScreen" class="hidden">
+  <p id="callStatus">Connecting...</p>
+  <video id="remoteVideo" autoplay playsinline></video>
+  <video id="localVideo" autoplay muted playsinline></video>
+  <button onclick="endCall()" style="background:#dc3545">
+    End Call
+  </button>
+</div>
 <p id="chatHint">Select a friend to start chatting.</p>
 <div id="chatArea" class="hidden">
 <div id="messages"></div>
